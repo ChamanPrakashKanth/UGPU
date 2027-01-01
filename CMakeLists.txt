@@ -14,6 +14,7 @@ add_library(ugpu STATIC
     src/cuda_drv_backend.cpp
     src/hw_detect.cpp
     src/memory_scheduler.cpp
+    src/vulkan_backend.cpp
 )
 
 target_include_directories(ugpu PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

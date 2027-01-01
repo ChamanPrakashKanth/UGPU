@@ -223,3 +223,71 @@ Strict caps: **`128 MB` VRAM / `256 MB` RAM**, NVMe-backed spill in `.ugpu_spill
 ## Honest Gaps Remaining
 - CUDA Unified Memory (`cuMemAllocManaged`) comparison harness, cuBLAS/rocBLAS/oneMKL comparisons, LLM weight-offloading/attention workloads, and optional lossless compression remain future iterations.
 - `AMD Radeon Graphics (RADV RENOIR)` is detected by Vulkan but not yet driven by a SPIR-V backend.
+
+---
+
+## Iteration 009 — Zero-Dependency C++ SPIR-V 1.0 Emitter & Vulkan Compute Backend (AMD Cezanne + NVIDIA GTX 1650)
+
+**Implementation**:
+- [src/spirv_emit.hpp](src/spirv_emit.hpp): hand-written SPIR-V 1.0 binary assembler (zero `glslangValidator`/`spirv-as` dependency) emitting `vadd` (1D, local_size 256) and `matmul` (2D, local_size 16×16) with push constants and bounds checks.
+- [src/vulkan_backend.cpp](src/vulkan_backend.cpp): `dlopen("libvulkan.so.1")` compute backend with explicit vendor/device selection and preferred `DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT` memory for zero-copy CPU↔iGPU access.
+
+**Cross-vendor hardware verification (all 6 `vadd` + 5 `matmul` shapes PASS exact against double reference)**:
+- `[0] AMD Radeon Graphics (RADV RENOIR)` (`vendor=0x1002`, Integrated GPU, warp=64, 3292 MiB shared system RAM, compile `235–402 ms`)
+- `[1] NVIDIA GeForce GTX 1650` (`vendor=0x10de`, Discrete GPU, warp=32, 4096 MiB VRAM, compile `199–309 ms`)
+
+---
+
+## Iteration 010 — Heterogeneous Execution Across All 3 Physical Processors (`CPU + AMD iGPU + NVIDIA dGPU`)
+
+Raw logs: [data/hetero_512_8m.txt](data/hetero_512_8m.txt), [data/hetero_1024_8m.txt](data/hetero_1024_8m.txt).
+
+### Solo Baselines (`GEMM FP32`)
+
+| Processor | Backend | `512³` e2e / kern | `1024³` e2e / kern |
+|-----------|---------|-------------------|--------------------|
+| **CPU (Ryzen 5 5600H)** | AVX2+FMA+OpenMP | 4.70 ms (57.1 GF/s) / 5.28 ms (50.9 GF/s) | 30.38 ms (70.7 GF/s) / 27.30 ms (78.7 GF/s) |
+| **AMD Cezanne iGPU** | Vulkan SPIR-V (naive) | 10.18 ms (26.4 GF/s) / **4.00 ms (67.0 GF/s)** | 69.71 ms (30.8 GF/s) / 39.98 ms (53.7 GF/s) |
+| **NVIDIA GTX 1650 dGPU** | CUDA-PTX `128×64` | **1.17 ms (229.6 GF/s) / 0.44 ms (609.8 GF/s)** | **4.62 ms (465.0 GF/s) / 2.23 ms (961.0 GF/s)** |
+
+### All 7 Device Combinations (`1024³` GEMM e2e, Proportional split)
+
+| Configuration | Median (ms) | p95 (ms) | GFLOP/s | Het. Efficiency* | vs CUDA dGPU |
+|---------------|------------:|---------:|--------:|----------------:|-------------:|
+| CPU only | 30.91 | 36.60 | 69.47 | 98.28% | 14.94% |
+| AMD iGPU only | 68.23 | 71.38 | 31.47 | 102.17% | 6.77% |
+| **NVIDIA dGPU only** | **4.61** | **5.16** | **465.69** | **100.16%** | **100.16%** |
+| CPU + AMD iGPU | 32.57 | 38.70 | 65.94 | **64.97%** | 14.18% |
+| CPU + NVIDIA | 10.07 | 10.44 | 213.28 | 39.82% | 45.87% |
+| AMD iGPU + NVIDIA | 8.31 | 9.02 | 258.39 | 52.12% | 55.57% |
+| CPU + iGPU + NVIDIA | 12.69 | 13.48 | 169.25 | 29.88% | 36.40% |
+
+*\*Heterogeneous Efficiency = Combined measured throughput / Sum of independently measured solo throughputs.*
+
+### Shared System-RAM Contention (`8M` FP32 Vector Add e2e)
+
+| Configuration | Median (ms) | GB/s | Het. Efficiency | vs CUDA dGPU |
+|---------------|------------:|-----:|----------------:|-------------:|
+| CPU only | 27.81 | 3.62 | 110.50% | 77.62% |
+| AMD iGPU only | 211.65 | 0.48 | 97.52% | 10.20% |
+| **NVIDIA dGPU only** | **22.29** | **4.52** | **96.82%** | **96.82%** |
+| CPU + AMD iGPU | 50.81 | 1.98 | **52.64%** | 42.48% |
+| CPU + NVIDIA | 26.35 | 3.82 | 48.12% | 81.92% |
+| AMD iGPU + NVIDIA | 36.27 | 2.78 | 53.87% | 59.51% |
+| CPU + iGPU + NVIDIA | 30.83 | 3.27 | 38.75% | 70.02% |
+
+### 5-Policy Partitioning (`CPU + iGPU + NVIDIA`, `512³` / `1024³` e2e)
+- `Static` (equal 1/3 split): `3.89 ms` (`512³`), `31.32 ms` (`1024³`) — severely straggler-bound.
+- `Proportional`: **`2.02 ms`** (`512³`, **1.93× vs Static**), **`9.71 ms`** (`1024³`, **3.23× vs Static**).
+- `EarliestFinish`: `2.24 ms` (`512³`), `9.98 ms` (`1024³`).
+- `LocalityAware`: `2.07 ms` (`512³`), `11.02 ms` (`1024³`).
+- `AdaptiveFeedback`: `2.09 ms` (`512³`), `11.48 ms` (`1024³`).
+
+### Honest Scientific Verdict (H10: Rejected under tested conditions)
+**Single-device `NVIDIA GTX 1650` outperformed every heterogeneous combination on both `512³`/`1024³` GEMM and `8M` Vector Add.**
+Three root causes were directly measured:
+1. **Severe DDR4 contention**: running `CPU + AMD iGPU` together dropped efficiency to **`52.6%` (`8M` vadd — 1.83× SLOWER than CPU alone!)** and **`65.0%` (`1024³` GEMM — slower than CPU alone!)**.
+2. **Redundant `B`-matrix broadcast & straggler effect**: splitting `M` rows forces CPU/iGPU to read 100% of `B` while the 6–15× faster dGPU finishes early and sits idle.
+3. **Naive untiled SPIR-V shader on AMD iGPU**: despite beating the 6C/12T CPU at `512³` kernel time (`4.00 ms` vs `5.28 ms`), the untiled shader loses to the register-tiled PTX kernel by ~18× at `1024³`.
+
+**Architectural rule enforced**: A heterogeneous scheduler **must** reject multi-device splitting and dispatch 100% to the strongest single device when predicted contention + transfer overhead exceeds the incremental throughput of secondary devices.

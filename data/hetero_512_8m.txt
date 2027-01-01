@@ -1,0 +1,35 @@
+=== 1. VERIFYING VULKAN-SPIRV BACKEND ACROSS DETECTED DEVICES ===
+  [0] Vulkan-SPIRV: AMD Radeon Graphics (RADV RENOIR) | vendor=AMD type=Integrated GPU (Vulkan) warp=64 vram=3292MB compile_ms=401.76
+      PASS: all vadd (6 shapes) & matmul (5 shapes) verified exact!
+  [1] Vulkan-SPIRV: NVIDIA GeForce GTX 1650 | vendor=NVIDIA type=Discrete GPU (Vulkan) warp=32 vram=4096MB compile_ms=309.26
+      PASS: all vadd (6 shapes) & matmul (5 shapes) verified exact!
+
+=== 2. SOLO BASELINES: GEMM FP32 512^3 (reps=7) ===
+  CPU(Ryzen5)     e2e_med=4.70    ms (57.07   GFLOP/s)  kern_med=5.28    ms (50.89   GFLOP/s)
+  iGPU(AMD)       e2e_med=10.18   ms (26.38   GFLOP/s)  kern_med=4.00    ms (67.04   GFLOP/s)
+  dGPU(GTX1650)   e2e_med=1.17    ms (229.62  GFLOP/s)  kern_med=0.44    ms (609.77  GFLOP/s)
+
+=== 3. ALL DEVICE COMBINATIONS: GEMM FP32 512^3 (e2e, Proportional) ===
+  CPU only              med=4.21    ms p95=4.55    ms GFLOP/s=63.82   Eff=111.83% vsCUDA=27.79 %
+  AMD iGPU only         med=8.07    ms p95=8.92    ms GFLOP/s=33.27   Eff=126.13% vsCUDA=14.49 %
+  NVIDIA dGPU only      med=1.17    ms p95=1.19    ms GFLOP/s=229.47  Eff=99.93% vsCUDA=99.93 %
+  CPU + AMD iGPU        med=3.91    ms p95=4.72    ms GFLOP/s=68.67   Eff=82.30% vsCUDA=29.91 %
+  CPU + NVIDIA          med=2.21    ms p95=2.45    ms GFLOP/s=121.48  Eff=42.37% vsCUDA=52.90 %
+  AMD iGPU + NVIDIA     med=1.27    ms p95=1.30    ms GFLOP/s=211.52  Eff=82.63% vsCUDA=92.12 %
+  CPU + iGPU + NVIDIA   med=2.33    ms p95=2.93    ms GFLOP/s=115.03  Eff=36.74% vsCUDA=50.09 %
+
+=== 4. 5-POLICY PARTITIONING COMPARISON: CPU+iGPU+NVIDIA GEMM 512^3 (e2e) ===
+  Static             med=3.89    ms GFLOP/s=69.08   vsCUDA=30.08 % split(CPU/iGPU/dGPU)=171/171/170
+  Proportional       med=2.02    ms GFLOP/s=132.95  vsCUDA=57.90 % split(CPU/iGPU/dGPU)=93/43/376
+  EarliestFinish     med=2.24    ms GFLOP/s=119.87  vsCUDA=52.20 % split(CPU/iGPU/dGPU)=102/29/381
+  LocalityAware      med=2.07    ms GFLOP/s=129.94  vsCUDA=56.59 % split(CPU/iGPU/dGPU)=93/43/376
+  AdaptiveFeedback   med=2.09    ms GFLOP/s=128.18  vsCUDA=55.82 % split(CPU/iGPU/dGPU)=93/43/376
+
+=== 5. VECTOR ADD 8M FP32 (e2e contention test) ===
+  CPU only              med=30.29   ms GB/s=3.32    Eff=91.59% vsCUDA=75.22 %
+  AMD iGPU only         med=199.96  ms GB/s=0.50    Eff=98.60% vsCUDA=11.39 %
+  NVIDIA dGPU only      med=22.83   ms GB/s=4.41    Eff=99.79% vsCUDA=99.79 %
+  CPU + AMD iGPU        med=39.24   ms GB/s=2.57    Eff=61.98% vsCUDA=58.07 %
+  CPU + NVIDIA          med=26.76   ms GB/s=3.76    Eff=46.74% vsCUDA=85.13 %
+  AMD iGPU + NVIDIA     med=36.40   ms GB/s=2.77    Eff=56.12% vsCUDA=62.60 %
+  CPU + iGPU + NVIDIA   med=34.19   ms GB/s=2.94    Eff=34.41% vsCUDA=66.64 %
