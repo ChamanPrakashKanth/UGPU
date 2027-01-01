@@ -1,0 +1,20 @@
+=== 1. ROBUST TAIL CALIBRATION (500 real samples, GEMM 512^3) ===
+  CPU(Ryzen5)    n=200  med=3.167  sd=0.404 | p95 emp=3.317  gau=3.907  logn=3.728  | p99 emp=4.826  gau=4.183  logn=3.957 
+  iGPU(AMD)      n=200  med=3.256  sd=0.091 | p95 emp=3.363  gau=3.385  logn=3.389  | p99 emp=3.413  gau=3.447  logn=3.456 
+  dGPU(GTX1650)  n=500  med=0.358  sd=0.002 | p95 emp=0.361  gau=0.361  logn=0.361  | p99 emp=0.362  gau=0.363  logn=0.363 
+
+=== 2. CALIBRATED E2E PRIORS (real H2D + compute + D2H included) ===
+  bucket=0 GEMM 512     | CPU=3.40  ms  iGPU=9.06  ms  dGPU=1.07  ms
+  bucket=1 VADD 4194304 | CPU=11.35 ms  iGPU=85.09 ms  dGPU=8.52  ms
+  bucket=2 GEMM 384     | CPU=1.46  ms  iGPU=4.95  ms  dGPU=0.57  ms
+  bucket=3 VADD 2097152 | CPU=6.78  ms  iGPU=43.18 ms  dGPU=4.40  ms
+
+=== 3. DYNAMIC 4-PHASE CONTENTION BENCHMARK (3 counterbalanced reps, REAL transfers & bg load) ===
+  policy             med_ms   p95_ms   vsBestFix  picks(C/i/d)   sw  cpd  dec_us  oh_%
+  Fixed_CPU          580.9    584.1    53%        80/0/0       0   0    0.04    0.0027%
+  Fixed_iGPU         2567.2   2567.9   12%        0/80/0       0   0    0.03    0.0004%
+  Fixed_dGPU         306.9    307.4    100%       0/0/80      0   0    0.02    0.0020%
+  CalibratedMean     307.7    307.7    100%       0/0/80      0   0    0.04    0.0024%
+  GaussianMeanVar    308.2    308.4    100%       0/0/80      0   0    0.07    0.0029%
+  GaussianBandit     307.7    308.2    100%       0/0/80      0   0    0.53    0.0154%
+  GaussianCPD        339.5    344.2    90%        10/0/70      19  1    0.11    0.0051%
