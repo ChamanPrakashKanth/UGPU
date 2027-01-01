@@ -362,3 +362,31 @@ Fixes all v0.5 experimental weaknesses: **500-sample tail calibration**, **calib
 - **No regression on stable workloads**: **SUPPORTED** (`GaussianMeanVar` = `308.2 ms` vs `Fixed_dGPU` = `306.9 ms`, within `0.4%`, zero harmful switches).
 - **Periodic blind probing (`GaussianCPD`)**: **REJECTED** (`339.5 ms`, `-10.6%` regression due to 19 unnecessary switches triggered by unconditional 1-in-8 probing).
 - **>10% dynamic speedup over `Fixed_dGPU`**: **REJECTED under tested conditions** — GTX 1650 dedicated DMA copy engines + short `1.7 ms` background kernels prevented `VADD 4M` from slowing past CPU (`11.35 ms`). On this hardware, dynamic switching only pays off under **VRAM exhaustion** (tested in v0.3) or **sustained multi-second GPU saturation**.
+
+---
+
+## Iteration 013 — Remote AMD ROCm 7.2.1 Compilation & ISA Analysis (No-Login via Godbolt API)
+
+Because local ROCm userspace is absent (`/dev/kfd` present, no `/opt/rocm*`) and free cloud MI300X instances require user account signup, we validated UGPU's native AMD HIP kernels ([src/hip_kernels.hip](src/hip_kernels.hip)) **live over the internet** using Compiler Explorer's real **`clang-rocm-7.2.1` (`clang-rocm-70201`)** compiler with `-O3 -x hip --offload-arch=<arch> --offload-device-only -nogpuinc -nogpulib -S -std=c++20`.
+
+**Honest scope note**: This verifies **compilation, wavefront-aware codegen, register usage, and spills** — **runtime execution, GFLOP/s, and rocBLAS comparisons remain UNTESTED** until run on a physical ROCm host.
+
+Raw report: [data/rocm_godbolt_isa_report.txt](data/rocm_godbolt_isa_report.txt).
+
+### Real `clang-rocm-7.2.1` ISA Metrics (4 AMD Architectures)
+
+| Architecture | Kernel | Wave | VGPR | SGPR | Spills | Scratch |
+|--------------|--------|:----:|-----:|-----:|-------:|--------:|
+| **`gfx942` (MI300X, CDNA3)** | `ugpu_vadd_f32` | 64 | 8 | 14 | 0 | 0 B |
+| **`gfx942` (MI300X, CDNA3)** | `ugpu_reduce_sum_wave` | 64 | 6 | 16 | 0 | 0 B |
+| **`gfx942` (MI300X, CDNA3)** | `ugpu_gemm_f32` (`128×64×16`) | 64 | 106 | 42 | **0** | **0 B** |
+| **`gfx942` (MI300X, CDNA3)** | `ugpu_gemm_bias_relu_f32` | 64 | 106 | 42 | **0** | **0 B** |
+| **`gfx90a` (MI250X, CDNA2)** | `ugpu_gemm_f32` (`128×64×16`) | 64 | 102 | 40 | **0** | **0 B** |
+| **`gfx1100` (RX 7900 XTX, RDNA3)** | `ugpu_gemm_f32` (`128×64×16`) | 32 | 96 | 28 | **0** | **0 B** |
+| **`gfx90c` (Cezanne iGPU, Vega)** | `ugpu_gemm_f32` (`128×64×16`) | 64 | 64 | 44 | **3** | **16 B** |
+| **`gfx90c` (Cezanne iGPU, Vega)** | `ugpu_gemm_bias_relu_f32` | 64 | 64 | 44 | **1** | **8 B** |
+
+### Key Compiler Findings
+1. **Zero spills on MI300X, MI250X, and RX 7900 XTX**: Our `BM128_BN64_BK16_TM8_TN4` register-tiled GEMM compiles cleanly with `0` register spills and `0` extra VGPRs for fused `Bias + ReLU` on `gfx942` (`106 VGPR`).
+2. **Real spill caught on `gfx90c` (Cezanne iGPU)**: The exact same `TM8_TN4` tile hits `gfx90c`'s 64-VGPR budget limit and spills **3 VGPRs (`16 B` scratch)** — confirming our autotuner should drop to `TM4_TN4` (`BM64_BN64`) on Vega iGPUs!
+3. **Wavefront-aware butterfly reduction**: `ugpu_reduce_sum_wave` compiles cleanly to `ds_bpermute_b32` (`8` instructions) across both wave64 (CDNA/Vega) and wave32 (RDNA3) using only `6–8` VGPRs.

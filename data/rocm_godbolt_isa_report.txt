@@ -1,0 +1,24 @@
+=== gfx942 | AMD Instinct MI300X (CDNA3, wave64) | compiler=clang-rocm-70201 | exit=0 ===
+  ugpu_vadd_f32            wave=64 VGPR=  8 SGPR= 14 spills=0 LDS=    ?B scratch=0B
+  ugpu_reduce_sum_wave     wave=64 VGPR=  6 SGPR= 16 spills=0 LDS=    ?B scratch=0B
+  ugpu_gemm_f32            wave=64 VGPR=106 SGPR= 42 spills=0 LDS=    ?B scratch=0B
+  ugpu_gemm_bias_relu_f32  wave=64 VGPR=106 SGPR= 42 spills=0 LDS=    ?B scratch=0B
+  ISA totals: v_fma/fmac_f32=0  ds_read/write=54  ds_bpermute=8
+=== gfx90a | AMD Instinct MI250X (CDNA2, wave64) | compiler=clang-rocm-70201 | exit=0 ===
+  ugpu_vadd_f32            wave=64 VGPR=  8 SGPR= 12 spills=0 LDS=    ?B scratch=0B
+  ugpu_reduce_sum_wave     wave=64 VGPR=  8 SGPR= 14 spills=0 LDS=    ?B scratch=0B
+  ugpu_gemm_f32            wave=64 VGPR=102 SGPR= 40 spills=0 LDS=    ?B scratch=0B
+  ugpu_gemm_bias_relu_f32  wave=64 VGPR=106 SGPR= 40 spills=0 LDS=    ?B scratch=0B
+  ISA totals: v_fma/fmac_f32=0  ds_read/write=54  ds_bpermute=8
+=== gfx1100 | AMD Radeon RX 7900 XTX (RDNA3, wave32) | compiler=clang-rocm-70201 | exit=0 ===
+  ugpu_vadd_f32            wave=32 VGPR=  6 SGPR= 18 spills=0 LDS=    ?B scratch=0B
+  ugpu_reduce_sum_wave     wave=32 VGPR=  7 SGPR= 18 spills=0 LDS=    ?B scratch=0B
+  ugpu_gemm_f32            wave=32 VGPR= 96 SGPR= 28 spills=0 LDS=    ?B scratch=0B
+  ugpu_gemm_bias_relu_f32  wave=32 VGPR= 96 SGPR= 28 spills=0 LDS=    ?B scratch=0B
+  ISA totals: v_fma/fmac_f32=0  ds_read/write=0  ds_bpermute=8
+=== gfx90c | AMD Ryzen 5 5600H Cezanne iGPU (Vega, wave64) | compiler=clang-rocm-70201 | exit=0 ===
+  ugpu_vadd_f32            wave=64 VGPR=  8 SGPR= 12 spills=0 LDS=    ?B scratch=0B
+  ugpu_reduce_sum_wave     wave=64 VGPR=  7 SGPR= 14 spills=0 LDS=    ?B scratch=0B
+  ugpu_gemm_f32            wave=64 VGPR= 64 SGPR= 44 spills=3 LDS=    ?B scratch=16B
+  ugpu_gemm_bias_relu_f32  wave=64 VGPR= 64 SGPR= 44 spills=1 LDS=    ?B scratch=8B
+  ISA totals: v_fma/fmac_f32=1024  ds_read/write=54  ds_bpermute=8
