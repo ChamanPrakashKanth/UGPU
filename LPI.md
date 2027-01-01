@@ -390,3 +390,41 @@ Raw report: [data/rocm_godbolt_isa_report.txt](data/rocm_godbolt_isa_report.txt)
 1. **Zero spills on MI300X, MI250X, and RX 7900 XTX**: Our `BM128_BN64_BK16_TM8_TN4` register-tiled GEMM compiles cleanly with `0` register spills and `0` extra VGPRs for fused `Bias + ReLU` on `gfx942` (`106 VGPR`).
 2. **Real spill caught on `gfx90c` (Cezanne iGPU)**: The exact same `TM8_TN4` tile hits `gfx90c`'s 64-VGPR budget limit and spills **3 VGPRs (`16 B` scratch)** — confirming our autotuner should drop to `TM4_TN4` (`BM64_BN64`) on Vega iGPUs!
 3. **Wavefront-aware butterfly reduction**: `ugpu_reduce_sum_wave` compiles cleanly to `ds_bpermute_b32` (`8` instructions) across both wave64 (CDNA/Vega) and wave32 (RDNA3) using only `6–8` VGPRs.
+
+---
+
+## Iteration 014 — Fixed AMDGPU ISA Parser, `gfx90c` Spill Elimination & Native MFMA/WMMA Verification (UGPU v0.7)
+
+Raw CSV: [data/rocm_v07_sweep.csv](data/rocm_v07_sweep.csv). Cached assemblies: `data/rocm_asm/`. Tool: [tools/amd_isa_autotuner.py](tools/amd_isa_autotuner.py). Runtime scaffold: [src/hip_backend.cpp](src/hip_backend.cpp).
+
+### 1. Root Cause of Iteration 013 `FMA=0` Bug Fixed
+Inspecting raw `gfx942` `.s` assembly revealed CDNA3 automatically packs our scalar FP32 FMAs into **`v_pk_fma_f32`** (2× FP32 FMAs per instruction). Updating the ISA parser to count `v_fma/fmac/mad_f32` + `2 × v_pk_fma_f32` aligned **every single config exactly** with theory (`BM128_BN64_BK16_TM8_TN4 = 512`, `BM64_BN64_BK16_TM4_TN4 = 256`, `BM64_BN64_BK8_TM4_TN4 = 128`, `BM32_BN32_BK16_TM2_TN2 = 64`).
+
+### 2. `gfx90c` (Cezanne iGPU) Register Spill Eliminated (SUPPORTED — Static ISA)
+
+| Config | VGPR | SGPR | Spills | Scratch | FMA | LDS Ops | GMEM Ops |
+|--------|-----:|-----:|-------:|--------:|----:|--------:|---------:|
+| `BM128_BN64_BK16_TM8_TN4_U1` (v0.6 base) | 64 | 44 | **3** | **16 B** | 512 | 66 | 40 |
+| **`BM64_BN64_BK16_TM4_TN4_U1`** | **49** | **36** | **0** | **0 B** | **256** | 42 | 18 |
+| `BM64_BN64_BK8_TM4_TN4_U1` | 44 | 40 | 0 | 0 B | 128 | 22 | 18 |
+| `BM64_BN64_BK16_TM4_TN4_U0` | 44 | 36 | 0 | 0 B | 16 | 5 | 18 |
+| `BM32_BN64_BK16_TM2_TN4_U1` | 39 | 40 | 0 | 0 B | 128 | 30 | 10 |
+| `BM64_BN32_BK16_TM4_TN2_U1` | 37 | 40 | 0 | 0 B | 128 | 34 | 10 |
+| `BM32_BN32_BK16_TM2_TN2_U1` | 31 | 40 | 0 | 0 B | 64 | 22 | 6 |
+
+Moving to **`BM64_BN64_BK16_TM4_TN4_U1`** eliminated all 3 register spills (`16 B → 0 B` scratch) and cut VGPRs from `64 → 49` while preserving full `16×4×4` loop unrolling (`256` FMAs). *Runtime speedup on physical `gfx90c` ROCm remains UNTESTED.*
+
+### 3. `gfx942` (MI300X, CDNA3) Sweep (All 0 Spills, All `v_pk_fma_f32`)
+- `BM128_BN64_BK16_TM8_TN4_U1`: `106 VGPR`, `42 SGPR`, `0 spills`, **`512` FMAs** (packed into `256 × v_pk_fma_f32`!)
+- `BM64_BN64_BK16_TM4_TN4_U1`: `66 VGPR`, `38 SGPR`, `0 spills`, **`256` FMAs** (`128 × v_pk_fma_f32`)
+
+### 4. Native Matrix Acceleration (`MFMA` / `WMMA`) Verified in Real `clang-rocm-7.2.1` ISA
+
+| Target | Kernel Builtin | Wave | VGPR | Spills | `v_mfma_*` | `v_wmma_*` |
+|--------|----------------|:----:|-----:|-------:|-----------:|-----------:|
+| **`gfx942` (MI300X)** | `__builtin_amdgcn_mfma_f32_16x16x16f16` | 64 | 6 | **0** | **1** | 0 |
+| **`gfx942` (MI300X)** | `__builtin_amdgcn_mfma_f32_16x16x4f32` | 64 | 6 | **0** | **1** | 0 |
+| **`gfx90a` (MI250X)** | `__builtin_amdgcn_mfma_f32_16x16x16f16` | 64 | 6 | **0** | **1** | 0 |
+| **`gfx1100` (RX 7900 XTX)** | `__builtin_amdgcn_wmma_f32_16x16x16_f16_w32` | 32 | 25 | **0** | 0 | **1** |
+
+*Honest note*: Compilation and ISA emission are verified; physical MI300X/MI250X/RDNA3 execution, numerical validation, and rocBLAS/hipBLASLt comparisons remain **UNTESTED** pending ROCm hardware access.
