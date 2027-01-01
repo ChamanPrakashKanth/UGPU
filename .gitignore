@@ -1,0 +1,7 @@
+build/
+.ugpu_spill/
+*.o
+*.a
+*.so
+ugpu_v0/ugpu_bench_v01
+ugpu_v0/kernels.hpp

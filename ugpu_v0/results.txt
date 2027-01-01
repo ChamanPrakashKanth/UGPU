@@ -1,0 +1,22 @@
+BACKEND CPU scalar reference
+PASS CPU scalar reference: 12 shape cases (6 also test in-place add), 6 rejection cases
+ADD n=1048576 sync_ms=0.1572 transfer_ms=1.3873 effective_GB/s=80.0475
+GEMM side=384 sync_ms=55.1417 transfer_ms=57.6022 GFLOP/s=2.0537
+BACKEND CPU row-streaming
+PASS CPU row-streaming: 12 shape cases (6 also test in-place add), 6 rejection cases
+ADD n=1048576 sync_ms=0.1813 transfer_ms=1.6018 effective_GB/s=69.4119
+GEMM side=384 sync_ms=6.2083 transfer_ms=6.6370 GFLOP/s=18.2410
+ERROR: clGetPlatformIDs: OpenCL error -1001
+PASS OpenCL C syntax TILE=8
+PASS OpenCL C syntax TILE=16
+PASS OpenCL C syntax TILE=32
+Internal ctest changing into directory: /tmp/ugpu-sanitize
+Test project /tmp/ugpu-sanitize
+    Start 1: cpu_reference
+1/2 Test #1: cpu_reference ....................   Passed    0.03 sec
+    Start 2: cpu_optimized
+2/2 Test #2: cpu_optimized ....................   Passed    0.02 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   0.06 sec

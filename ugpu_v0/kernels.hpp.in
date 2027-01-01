@@ -1,0 +1,2 @@
+#pragma once
+inline constexpr const char* kernel_source=R"UGPU(@KERNEL_SOURCE@)UGPU";

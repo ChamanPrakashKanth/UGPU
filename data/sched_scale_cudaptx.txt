@@ -1,0 +1,13 @@
+=== HARDWARE CAPABILITIES ===
+  CPU     : AMD Ryzen 5 5600H with Radeon Graphics (12 threads)
+  RAM     : 1.8 GiB avail / 5.6 GiB total (Swap free: 3.0 GiB)
+  Storage : /home/chaman/Downloads/UGPU/.ugpu_spill [/dev/nvme0n1p2] SSD/NVMe free=217.6 GiB
+  GPU     : NVIDIA GeForce GTX 1650 VRAM=3660 / 3718 MiB ManagedMem=yes OpenCL=yes
+DEVICE  : CUDA-PTX: NVIDIA GeForce GTX 1650 (sm_75) [BM128_BN64_BK16_TM8_TN4_V1_F32]
+
+=== OUT-OF-CORE WORKING-SET SCALING SWEEP (NVMe-backed, strict 128MB VRAM / 256MB RAM) ===
+  WS= 256MB wall=  272.65ms eff_stream= 0.98GB/s peak_vram=128MB peak_ram=256MB ssd_r=256MB pf=15/15
+  WS= 512MB wall=  592.15ms eff_stream= 0.91GB/s peak_vram=128MB peak_ram=256MB ssd_r=512MB pf=30/30
+  WS=1024MB wall= 1222.86ms eff_stream= 0.88GB/s peak_vram=128MB peak_ram=256MB ssd_r=1024MB pf=60/60
+  WS=2048MB wall= 3288.55ms eff_stream= 0.65GB/s peak_vram=128MB peak_ram=256MB ssd_r=2048MB pf=127/127
+  WS=4096MB wall= 6642.75ms eff_stream= 0.65GB/s peak_vram=128MB peak_ram=256MB ssd_r=4096MB pf=255/255

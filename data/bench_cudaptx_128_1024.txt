@@ -1,0 +1,14 @@
+BACKEND: CUDA-PTX: NVIDIA GeForce GTX 1650 (sm_75) [BM128_BN64_BK16_TM8_TN4_V1_F32]
+  vendor=NVIDIA driver=CUDA Driver 13.2 sm_75 CUs=14 warp=32 max_wg=1024 smem=48KB vram=3717MB fp16=yes events=yes pinned=yes shfl=yes compile_ms=65.211
+PASS CUDA-PTX: NVIDIA GeForce GTX 1650 (sm_75) [BM128_BN64_BK16_TM8_TN4_V1_F32]: 21 cases, 6 rejections, max_gemm_abs_err=5.72e-06, max_fp16_abs_err=1.31e-06
+
+--- BENCHMARK: CUDA-PTX: NVIDIA GeForce GTX 1650 (sm_75) [BM128_BN64_BK16_TM8_TN4_V1_F32] (n=16777216, side=1024, reps=15) ---
+  ADD_F32                  kern_med=1.1484    p95=1.1532    wall_med=1.1567    GB/s=175.30
+  XFER_PAGEABLE            h2d_med=13.5763   (4.94 GB/s) d2h_med=13.6768   (4.91 GB/s)
+  XFER_PINNED              h2d_med=10.1143   (6.64 GB/s) d2h_med=10.0044   (6.71 GB/s)
+  REDUCE_SUM_F32           kern_med=0.4301    p95=0.4319    wall_med=0.5466    GB/s=156.04
+  GEMM_F32                 kern_med=1.6654    p95=1.6710    wall_med=1.6723    GFLOP/s=1289.46
+  GEMM_UNFUSED_BR          kern_med=0.0571    p95=0.0595    wall_med=1.7363    GFLOP/s(wall)=1236.85
+  GEMM_FUSED_BR            kern_med=1.6658    p95=1.6718    wall_med=1.6769    GFLOP/s=1289.19
+  -> Fused vs Unfused wall speedup: 1.035x
+  GEMM_F16_F32ACC          kern_med=5.4892    p95=5.4994    wall_med=5.4972    GFLOP/s=391.22

@@ -1,0 +1,12 @@
+BACKEND: OpenCL: NVIDIA GeForce GTX 1650 [BM64_BN64_BK32_TM4_TN4_V1_F32]
+  vendor=NVIDIA Corporation driver=595.112.13 / OpenCL 3.0 CUDA CUs=14 warp=0 max_wg=1024 smem=48KB vram=3717MB fp16=no events=yes pinned=no shfl=no compile_ms=425.703
+PASS OpenCL: NVIDIA GeForce GTX 1650 [BM64_BN64_BK32_TM4_TN4_V1_F32]: 20 cases, 6 rejections, max_gemm_abs_err=5.72e-06
+
+--- BENCHMARK: OpenCL: NVIDIA GeForce GTX 1650 [BM64_BN64_BK32_TM4_TN4_V1_F32] (n=16777216, side=1024, reps=15) ---
+  ADD_F32                  kern_med=1.1346    p95=1.1360    wall_med=1.1462    GB/s=177.44
+  XFER_PAGEABLE            h2d_med=13.2995   (5.05 GB/s) d2h_med=13.2868   (5.05 GB/s)
+  REDUCE_SUM_F32           kern_med=0.7412    p95=0.7455    wall_med=0.8613    GB/s=90.53
+  GEMM_F32                 kern_med=2.3539    p95=2.3763    wall_med=2.3658    GFLOP/s=912.33
+  GEMM_UNFUSED_BR          kern_med=0.0573    p95=0.0584    wall_med=2.4419    GFLOP/s(wall)=879.44
+  GEMM_FUSED_BR            kern_med=2.3615    p95=2.3987    wall_med=2.3740    GFLOP/s=909.36
+  -> Fused vs Unfused wall speedup: 1.029x

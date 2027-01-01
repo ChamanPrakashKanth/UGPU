@@ -1,0 +1,38 @@
+=== HARDWARE CAPABILITIES ===
+  CPU     : AMD Ryzen 5 5600H with Radeon Graphics (12 threads)
+  RAM     : 1.8 GiB avail / 5.6 GiB total (Swap free: 3.0 GiB)
+  Storage : /home/chaman/Downloads/UGPU/.ugpu_spill [/dev/nvme0n1p2] SSD/NVMe free=217.6 GiB
+  Disk BW : read=0.94 GB/s  write=0.78 GB/s (64 MiB probe)
+  GPU     : NVIDIA GeForce GTX 1650 VRAM=3660 / 3718 MiB ManagedMem=yes OpenCL=yes
+DEVICE  : CUDA-PTX: NVIDIA GeForce GTX 1650 (sm_75) [BM128_BN64_BK16_TM8_TN4_V1_F32]
+
+=== SCHEDULER CORRECTNESS & SAFETY TESTS (cuda-ptx) ===
+  PASS: dirty/clean eviction, pin protection, Hot<->Warm<->Cold integrity
+  PASS: strict VRAM/RAM/disk budget enforcement & spill cleanup
+  PASS: DAG 2-stage GEMM correctness under tight VRAM budget (peak_vram=1024KB, prefetches=1)
+
+=== POLICY COMPARISON: RepeatedReuse (192MB WS, 48MB VRAM, 96MB RAM, 64 ops) ===
+  LRU             wall=243.25  ms hit=67.19% pcie=344.00 MB ssd=192.00 MB pf=0/0 oh=48.5us wait=233.14ms
+  LFU             wall=211.60  ms hit=73.44% pcie=280.00 MB ssd=168.00 MB pf=0/0 oh=45.7us wait=201.38ms
+  DAGPrefetch     wall=233.56  ms hit=67.19% pcie=456.00 MB ssd=152.00 MB pf=18/18 oh=25.2us wait=91.78ms
+  CostAware       wall=223.10  ms hit=71.88% pcie=296.00 MB ssd=176.00 MB pf=0/0 oh=52.3us wait=212.99ms
+  HybridAdaptive  wall=253.22  ms hit=67.19% pcie=344.00 MB ssd=192.00 MB pf=22/22 oh=26.5us wait=79.86ms
+
+=== POLICY COMPARISON: RandomAccess (160MB WS, 48MB VRAM, 80MB RAM, 48 ops) ===
+  LRU             wall=261.58  ms hit=65.62% pcie=272.00 MB ssd=208.00 MB pf=0/0 oh=49.0us wait=253.97ms
+  LFU             wall=255.85  ms hit=65.62% pcie=272.00 MB ssd=208.00 MB pf=0/0 oh=49.5us wait=248.23ms
+  DAGPrefetch     wall=251.45  ms hit=65.62% pcie=272.00 MB ssd=208.00 MB pf=24/24 oh=38.9us wait=67.90ms
+  CostAware       wall=261.95  ms hit=65.62% pcie=272.00 MB ssd=224.00 MB pf=0/0 oh=53.6us wait=254.14ms
+  HybridAdaptive  wall=258.16  ms hit=65.62% pcie=272.00 MB ssd=208.00 MB pf=23/23 oh=49.5us wait=73.64ms
+
+=== POLICY COMPARISON: SequentialStream (256MB WS, 48MB VRAM, 96MB RAM) ===
+  LRU             wall=299.67  ms hit=50.00% pcie=272.00 MB ssd=256.00 MB pf=0/0 oh=32.9us wait=294.56ms
+  LFU             wall=307.28  ms hit=50.00% pcie=272.00 MB ssd=256.00 MB pf=0/0 oh=43.2us wait=302.16ms
+  DAGPrefetch     wall=291.63  ms hit=50.00% pcie=272.00 MB ssd=256.00 MB pf=13/13 oh=30.9us wait=91.04ms
+  CostAware       wall=297.60  ms hit=50.00% pcie=272.00 MB ssd=256.00 MB pf=0/0 oh=40.3us wait=292.55ms
+  HybridAdaptive  wall=295.52  ms hit=50.00% pcie=272.00 MB ssd=256.00 MB pf=15/15 oh=34.7us wait=62.39ms
+
+=== OUT-OF-CORE TILED GEMM PIPELINE (16x 1024^3 GEMMs, 24MB VRAM, 64MB RAM) ===
+  depth=1(demand)   wall=171.54ms eff_GFLOP/s=200.30 wait=137.75ms pf=0/0 | THEO_BOUND=10.72ms/tile (actual=10.72ms/tile)
+  depth=2(double)   wall=162.97ms eff_GFLOP/s=210.83 wait=32.66ms pf=30/30 | THEO_BOUND=10.18ms/tile (actual=10.19ms/tile)
+  depth=3(triple)   wall=169.97ms eff_GFLOP/s=202.15 wait=32.79ms pf=30/30 | THEO_BOUND=10.62ms/tile (actual=10.62ms/tile)
