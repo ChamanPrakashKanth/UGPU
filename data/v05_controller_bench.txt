@@ -1,0 +1,20 @@
+=== 1. UNIT TESTS: WELFORD, TINY MLP, STABILITY ===
+  PASS: Welford exactness (<1e-12), TinyMLP params=154 (err 3.11 -> 0.13 ms), fallback safety
+
+=== 2. TAIL DISTRIBUTION CALIBRATION (40 real runs, GEMM 512^3) ===
+  CPU(Ryzen5)    mean=4.135   std=1.560  | emp_p95=7.839   gauss_p95=6.700   (err=1.138) logn_p95=6.526   (err=1.313)
+  iGPU(AMD)      mean=3.076   std=0.181  | emp_p95=3.426   gauss_p95=3.374   (err=0.052) logn_p95=3.372   (err=0.054)
+  dGPU(GTX1650)  mean=0.359   std=0.004  | emp_p95=0.368   gauss_p95=0.366   (err=0.002) logn_p95=0.366   (err=0.002)
+
+=== 3. FIXED SINGLE-DEVICE BASELINES (48-op held-out multi-phase stream) ===
+  CPU(Ryzen5)    total=631.78  ms | Gaming(256^3,1.5ms): avgFPS=209.16 1%low=130.25 miss=9/12
+  iGPU(AMD)      total=527.20  ms | Gaming(256^3,1.5ms): avgFPS=1081.30 1%low=168.97 miss=1/12
+  dGPU(GTX1650)  total=34.61   ms | Gaming(256^3,1.5ms): avgFPS=7215.84 1%low=5756.42 miss=0/12
+
+=== 4. 5-CONTROLLER COMPARISON (held-out 48-op stream, gaming deadline=1.5ms) ===
+  controller        total_ms  MAE_ms   dec_us   upd_us  oh_%   switches  miss  avgFPS  1%low   vsBestFix
+  Deterministic     34.52     0.273    0.05     0.04    0.0123 0         0/12  7448.4  7381.4  100.3%
+  GaussianMeanVar   34.87     0.002    0.06     0.04    0.0142 0         0/12  7327.1  7190.6  99.3%
+  ThompsonSampling  34.77     0.003    0.07     0.05    0.0154 0         0/12  7352.9  7119.3  99.5%
+  RecursiveRidge    34.58     0.500    0.07     0.05    0.0169 0         0/12  7384.4  7250.1  100.1%
+  TinyNeural        28.53     0.708    0.42     0.41    0.1397 0         0/12  8555.5  8327.2  121.3%

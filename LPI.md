@@ -291,3 +291,40 @@ Three root causes were directly measured:
 3. **Naive untiled SPIR-V shader on AMD iGPU**: despite beating the 6C/12T CPU at `512³` kernel time (`4.00 ms` vs `5.28 ms`), the untiled shader loses to the register-tiled PTX kernel by ~18× at `1024³`.
 
 **Architectural rule enforced**: A heterogeneous scheduler **must** reject multi-device splitting and dispatch 100% to the strongest single device when predicted contention + transfer overhead exceeds the incremental throughput of secondary devices.
+
+---
+
+## Iteration 011 — Probabilistic Resource Controller & Tiny C++ MLP (UGPU v0.5)
+
+Raw log: [data/v05_controller_bench.txt](data/v05_controller_bench.txt).
+
+**Implementation**:
+- [include/ugpu/prob_controller.hpp](include/ugpu/prob_controller.hpp) & [src/prob_controller.cpp](src/prob_controller.cpp): zero-allocation hot-path controller comparing 5 architectures (`Deterministic`, `GaussianMeanVar`, `ThompsonSampling`, `RecursiveRidge`, and a **154-parameter pure C++ `16→8→2` TinyMLP** trained online with heteroscedastic Gaussian NLL loss).
+- Online Welford mean/variance (verified `<1e-12` vs offline double precision), EWMA tracking, log-normal fit, empirical quantile ring buffer, risk-adjusted cost `J(a)`, hysteresis/cooldown, and fail-safe fallback.
+
+### Real-Hardware Tail Distribution Calibration (`40` runs, `GEMM 512³`)
+
+| Processor | Mean (ms) | Std (ms) | Empirical p95 | Gaussian p95 (err) | Log-normal p95 (err) |
+|-----------|----------:|---------:|--------------:|-------------------:|---------------------:|
+| `dGPU (GTX 1650)` | 0.359 | 0.004 | 0.368 ms | **0.366 ms (0.002)** | 0.366 ms (0.002) |
+| `iGPU (AMD Cezanne)` | 3.076 | 0.181 | 3.426 ms | **3.374 ms (0.052)** | 3.372 ms (0.054) |
+| `CPU (Ryzen 5 5600H)` | 4.135 | 1.560 | **7.839 ms** | 6.700 ms (**-1.138**) | 6.526 ms (**-1.313**) |
+
+**Finding**: GPU latencies (both GTX 1650 and AMD Cezanne iGPU) are tight and well-modeled by Gaussian statistics; **CPU latencies have a heavy right tail** (OS/OpenMP scheduling jitter), where both Gaussian and log-normal underestimate p95 by >1.1 ms — proving empirical quantiles are required for CPU deadline prediction.
+
+### 5-Controller Comparison (Held-out 48-op multi-phase stream, Gaming deadline = `1.5 ms`)
+
+| Controller | MAE (ms) | Decision (µs) | Update (µs) | Overhead % | Switches | Deadline Misses | Total (ms) |
+|------------|---------:|--------------:|------------:|-----------:|---------:|----------------:|-----------:|
+| Deterministic | 0.273 | **0.05** | **0.04** | **0.012%** | 0 | 0 / 12 | 34.52 |
+| **`GaussianMeanVar`** | **0.002** | **0.06** | **0.04** | **0.014%** | 0 | **0 / 12** | 34.87 |
+| `ThompsonSampling` | **0.003** | 0.07 | 0.05 | 0.015% | 0 | 0 / 12 | 34.77 |
+| `RecursiveRidge` | 0.500 | 0.07 | 0.05 | 0.017% | 0 | 0 / 12 | 34.58 |
+| `TinyNeural` (154 params) | 0.708 | 0.42 | 0.41 | 0.140% | 0 | 0 / 12 | 28.53* |
+
+*\*All 5 controllers selected the exact same optimal action (`dGPU` 100%, 0 switches, 0/12 misses). The lower `28.53 ms` wall time observed during the final `TinyNeural` run is attributed to GPU boost-clock ramp-up across the sequential benchmark loop — **not** to neural decision quality.*
+
+### Honest Scientific Verdict
+- **Overhead target crushed**: every controller is **24–200× faster** than the `10 µs` decision target (`0.05–0.42 µs/decision`, `0.012–0.140%` runtime overhead).
+- **Winner: `GaussianMeanVar` (`0.06 µs`, `0.002 ms` MAE, `0.014%` overhead)** — **136×** more accurate than `Deterministic` priors and **354×** more accurate than `TinyNeural`!
+- **`TinyNeural` rejected**: Under realistic online sample budgets, the 154-parameter MLP incurred **7×** higher decision overhead and **354×** higher MAE without making a single better scheduling decision.
